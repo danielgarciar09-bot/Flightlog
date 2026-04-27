@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>FlightLog · Piloto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --red:#c8102e;--red-dark:#8a0b1f;--red-light:#ff3355;
+  --bg:#080808;--bg2:#111;--bg3:#1a1a1a;--bg4:#222;
+  --text:#f0ece4;--text2:#888;--text3:#444;
+  --green:#39d98a;--amber:#f5a623;
+  --safe-top:env(safe-area-inset-top);
+  --safe-bottom:env(safe-area-inset-bottom);
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;overflow-x:hidden}
+
+/* NAV */
+.nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  padding:calc(var(--safe-top) + 12px) 20px 12px;
+  background:rgba(8,8,8,0.92);backdrop-filter:blur(20px);
+  display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid #1a1a1a;
+}
+.nav-logo{font-family:'Space Mono',monospace;font-size:13px;color:var(--red);letter-spacing:0.1em;font-weight:700}
+.nav-pilot{font-size:12px;color:var(--text2)}
+.nav-sync{
+  background:var(--red);border:none;border-radius:6px;
+  color:white;font-size:11px;font-family:'Syne',sans-serif;font-weight:700;
+  padding:6px 12px;cursor:pointer;letter-spacing:0.05em;
+}
+
+/* MAIN SCROLL */
+.main{
+  padding-top:calc(var(--safe-top) + 64px);
+  padding-bottom:calc(var(--safe-bottom) + 80px);
+}
+
+/* GLOBE SECTION */
+.globe-section{
+  position:relative;height:280px;overflow:hidden;
+  background:radial-gradient(ellipse at center,#0d1a2e 0%,#080808 70%);
+}
+#globe-canvas{width:100%;height:100%;display:block}
+.globe-overlay{
+  position:absolute;bottom:0;left:0;right:0;height:80px;
+  background:linear-gradient(transparent,var(--bg));
+  pointer-events:none;
+}
+.globe-stats{
+  position:absolute;top:16px;left:16px;right:16px;
+  display:flex;justify-content:space-between;align-items:flex-start;
+}
+.globe-stat{text-align:center}
+.globe-stat-val{font-family:'Space Mono',monospace;font-size:22px;font-weight:700;color:var(--text)}
+.globe-stat-lbl{font-size:10px;color:var(--text2);letter-spacing:0.08em;text-transform:uppercase;margin-top:2px}
+
+/* SECTIONS */
+.section{padding:20px 16px 0}
+.section-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:12px;
+}
+.section-title{
+  font-size:10px;text-transform:uppercase;letter-spacing:0.12em;
+  color:var(--text2);font-weight:700;
+}
+.section-action{font-size:11px;color:var(--red);cursor:pointer}
+
+/* METRIC CARDS */
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:16px}
+.metric{
+  background:var(--bg2);border:1px solid #1e1e1e;border-radius:12px;
+  padding:14px;position:relative;overflow:hidden;
+}
+.metric::before{
+  content:'';position:absolute;top:0;right:0;
+  width:40px;height:40px;
+  background:var(--red);opacity:0.06;
+  border-radius:0 12px 0 40px;
+}
+.metric-label{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px}
+.metric-value{font-family:'Space Mono',monospace;font-size:24px;font-weight:700;color:var(--text);line-height:1}
+.metric-sub{font-size:10px;color:var(--text3);margin-top:4px}
+.metric-sub span{color:var(--green)}
+
+/* FLIGHT CARDS */
+.flight-card{
+  background:var(--bg2);border:1px solid #1e1e1e;border-radius:12px;
+  padding:14px 16px;margin-bottom:8px;
+  display:flex;align-items:center;gap:12px;
+  transition:background 0.15s;
+  cursor:pointer;
+}
+.flight-card:active{background:var(--bg3)}
+.flight-date-col{min-width:36px;text-align:center}
+.flight-day{font-family:'Space Mono',monospace;font-size:18px;font-weight:700;color:var(--text);line-height:1}
+.flight-month{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em}
+.flight-divider{width:1px;height:36px;background:#222;flex-shrink:0}
+.flight-info{flex:1;min-width:0}
+.flight-route{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.flight-iata{font-family:'Space Mono',monospace;font-size:16px;font-weight:700;color:var(--text)}
+.flight-arr{font-size:11px;color:var(--text3);flex:1;display:flex;align-items:center;gap:4px}
+.flight-arr::before{content:'';display:block;height:1px;background:#333;flex:1}
+.flight-meta{font-size:10px;color:var(--text2)}
+.flight-right{text-align:right;flex-shrink:0}
+.flight-hrs{font-family:'Space Mono',monospace;font-size:13px;color:var(--green);font-weight:700}
+.flight-num{font-size:10px;color:var(--text3);margin-top:2px}
+.flight-status{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--green);margin-top:6px;margin-left:auto;
+}
+
+/* DESTINATIONS */
+.dest-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dest-card{
+  background:var(--bg2);border:1px solid #1e1e1e;border-radius:12px;
+  padding:14px;display:flex;flex-direction:column;gap:6px;
+}
+.dest-iata{font-family:'Space Mono',monospace;font-size:26px;font-weight:700;color:var(--text)}
+.dest-name{font-size:11px;color:var(--text2)}
+.dest-bar-wrap{height:3px;background:#222;border-radius:2px;margin-top:4px}
+.dest-bar{height:3px;border-radius:2px;background:var(--red)}
+.dest-count{font-size:10px;color:var(--text3)}
+
+/* CHART */
+.chart-wrap{position:relative;height:160px;margin-top:4px}
+
+/* BOOKMARKLET SECTION */
+.bookmarklet-box{
+  margin:16px;
+  background:var(--bg2);border:1px solid #1e1e1e;border-radius:16px;
+  padding:20px;
+}
+.bookmarklet-title{font-size:15px;font-weight:700;margin-bottom:6px}
+.bookmarklet-desc{font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:16px}
+.bookmarklet-steps{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+.step{display:flex;gap:10px;align-items:flex-start}
+.step-num{
+  width:22px;height:22px;border-radius:50%;
+  background:var(--red);color:white;
+  font-size:11px;font-weight:700;font-family:'Space Mono',monospace;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.step-text{font-size:12px;color:var(--text2);line-height:1.5;padding-top:2px}
+.step-text strong{color:var(--text)}
+.bookmarklet-link{
+  display:block;width:100%;
+  background:var(--red);border:none;border-radius:10px;
+  color:white;font-size:13px;font-family:'Syne',sans-serif;font-weight:700;
+  padding:14px;text-align:center;cursor:pointer;
+  text-decoration:none;letter-spacing:0.04em;
+  margin-bottom:8px;
+}
+.bookmarklet-copy{
+  display:block;width:100%;
+  background:transparent;border:1px solid #333;border-radius:10px;
+  color:var(--text2);font-size:12px;font-family:'Syne',sans-serif;
+  padding:12px;text-align:center;cursor:pointer;
+}
+.copy-success{color:var(--green)!important;border-color:var(--green)!important}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:calc(var(--safe-bottom) + 90px);left:50%;transform:translateX(-50%);
+  background:#1a1a1a;border:1px solid #333;border-radius:10px;
+  padding:10px 20px;font-size:13px;color:var(--text);
+  white-space:nowrap;z-index:999;
+  opacity:0;transition:opacity 0.2s;pointer-events:none;
+}
+.toast.show{opacity:1}
+
+/* BOTTOM NAV */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;
+  padding:8px 0 calc(var(--safe-bottom) + 8px);
+  background:rgba(8,8,8,0.95);backdrop-filter:blur(20px);
+  border-top:1px solid #1a1a1a;
+  display:flex;justify-content:space-around;align-items:center;
+  z-index:100;
+}
+.nav-item{
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:4px 16px;cursor:pointer;
+  font-size:9px;text-transform:uppercase;letter-spacing:0.08em;
+  color:var(--text3);transition:color 0.15s;
+}
+.nav-item.active{color:var(--red)}
+.nav-icon{font-size:20px;line-height:1}
+
+/* VIEWS */
+.view{display:none}
+.view.active{display:block}
+
+/* EMPTY STATE */
+.empty{text-align:center;padding:40px 20px}
+.empty-icon{font-size:40px;margin-bottom:12px;opacity:0.3}
+.empty-title{font-size:15px;font-weight:700;color:var(--text2);margin-bottom:6px}
+.empty-desc{font-size:12px;color:var(--text3);line-height:1.6}
+
+/* NEW FLIGHT MODAL */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:200;
+  display:flex;align-items:flex-end;
+  opacity:0;pointer-events:none;transition:opacity 0.2s;
+}
+.modal-overlay.show{opacity:1;pointer-events:all}
+.modal{
+  width:100%;background:var(--bg2);border-radius:20px 20px 0 0;
+  padding:20px 20px calc(var(--safe-bottom) + 20px);
+  transform:translateY(100%);transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+.modal-overlay.show .modal{transform:translateY(0)}
+.modal-handle{width:36px;height:4px;background:#333;border-radius:2px;margin:0 auto 20px}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:16px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.form-field{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.form-label{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:0.08em}
+.form-input{
+  background:var(--bg3);border:1px solid #2a2a2a;border-radius:8px;
+  color:var(--text);font-family:'Space Mono',monospace;font-size:14px;
+  padding:10px 12px;outline:none;width:100%;
+}
+.form-input:focus{border-color:var(--red)}
+.form-submit{
+  width:100%;margin-top:16px;
+  background:var(--red);border:none;border-radius:10px;
+  color:white;font-size:14px;font-family:'Syne',sans-serif;font-weight:700;
+  padding:14px;cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-logo">✈ FLIGHTLOG</div>
+  <div class="nav-pilot" id="navPilot">Cargando...</div>
+  <button class="nav-sync" onclick="showAddModal()">+ Vuelo</button>
+</nav>
+
+<div class="main">
+
+  <!-- VIEW: INICIO -->
+  <div class="view active" id="view-home">
+
+    <!-- GLOBE -->
+    <div class="globe-section">
+      <canvas id="globe-canvas"></canvas>
+      <div class="globe-overlay"></div>
+      <div class="globe-stats">
+        <div class="globe-stat">
+          <div class="globe-stat-val" id="gs-flights">0</div>
+          <div class="globe-stat-lbl">vuelos</div>
+        </div>
+        <div class="globe-stat">
+          <div class="globe-stat-val" id="gs-hours">0h</div>
+          <div class="globe-stat-lbl">horas</div>
+        </div>
+        <div class="globe-stat">
+          <div class="globe-stat-val" id="gs-dest">0</div>
+          <div class="globe-stat-lbl">destinos</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- METRICS -->
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-label">Este mes</div>
+        <div class="metric-value" id="m-month">0h</div>
+        <div class="metric-sub" id="m-month-sub">0 vuelos</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Racha activa</div>
+        <div class="metric-value" id="m-streak">0</div>
+        <div class="metric-sub">días seguidos</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Puntualidad</div>
+        <div class="metric-value" id="m-ontime">—</div>
+        <div class="metric-sub">a tiempo</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Flota fav.</div>
+        <div class="metric-value" id="m-fleet">—</div>
+        <div class="metric-sub">aeronave</div>
+      </div>
+    </div>
+
+    <!-- RECENT FLIGHTS -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">Últimos vuelos</div>
+        <div class="section-action" onclick="switchView('flights')">Ver todos →</div>
+      </div>
+      <div id="recent-flights">
+        <div class="empty">
+          <div class="empty-icon">✈</div>
+          <div class="empty-title">Sin vuelos aún</div>
+          <div class="empty-desc">Sincroniza MyCrew desde la pestaña<br>"Sincronizar" abajo</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOP DESTINATIONS -->
+    <div class="section" id="dest-section" style="display:none">
+      <div class="section-header">
+        <div class="section-title">Top destinos</div>
+      </div>
+      <div class="dest-grid" id="dest-grid"></div>
+    </div>
+
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- VIEW: VUELOS -->
+  <div class="view" id="view-flights">
+    <div class="section" style="padding-top:16px">
+      <div class="section-header">
+        <div class="section-title" id="flights-count">Todos los vuelos</div>
+        <select id="flight-filter" style="background:var(--bg2);border:1px solid #222;border-radius:6px;color:var(--text2);font-size:11px;padding:4px 8px;outline:none">
+          <option value="all">Todos</option>
+          <option value="month">Este mes</option>
+          <option value="year">Este año</option>
+        </select>
+      </div>
+      <div id="all-flights"></div>
+    </div>
+  </div>
+
+  <!-- VIEW: SYNC -->
+  <div class="view" id="view-sync">
+    <div class="bookmarklet-box" style="margin-top:16px">
+      <div class="bookmarklet-title">📎 Bookmarklet para Safari</div>
+      <div class="bookmarklet-desc">
+        Guarda este botón en tus favoritos de Safari. Cuando estés en MyCrew, presiónalo y tus vuelos se sincronizan automáticamente aquí.
+      </div>
+
+      <div class="bookmarklet-steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-text">Presiona <strong>"Copiar bookmarklet"</strong> abajo</div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-text">Abre Safari, ve a cualquier página y presiona <strong>compartir → Agregar marcador</strong></div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-text">Nómbralo <strong>"Sync Vuelos"</strong>, guárdalo en favoritos</div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-text">Edita el marcador y <strong>reemplaza la URL</strong> con el código copiado</div>
+        </div>
+        <div class="step">
+          <div class="step-num">5</div>
+          <div class="step-text">Abre MyCrew, ve a la vista diaria y <strong>presiona el marcador</strong> ✓</div>
+        </div>
+      </div>
+
+      <button class="bookmarklet-copy" id="copyBtn" onclick="copyBookmarklet()">📋 Copiar bookmarklet</button>
+    </div>
+
+    <div class="bookmarklet-box">
+      <div class="bookmarklet-title">📷 Agregar por foto</div>
+      <div class="bookmarklet-desc">
+        Toma una foto o screenshot de MyCrew y la IA extrae los datos automáticamente.
+      </div>
+      <label class="bookmarklet-link" style="cursor:pointer">
+        📷 Tomar foto de MyCrew
+        <input type="file" accept="image/*" capture="environment" style="display:none" onchange="handlePhoto(event)">
+      </label>
+      <label class="bookmarklet-link" style="background:var(--bg3);border:1px solid #333;cursor:pointer">
+        🖼 Subir screenshot
+        <input type="file" accept="image/*" style="display:none" onchange="handlePhoto(event)">
+      </label>
+      <div id="photo-status"></div>
+    </div>
+
+    <div class="bookmarklet-box">
+      <div class="bookmarklet-title">🗑 Datos</div>
+      <div class="bookmarklet-desc">Gestiona tus vuelos guardados.</div>
+      <button class="bookmarklet-copy" onclick="exportData()" style="margin-bottom:8px">📤 Exportar JSON</button>
+      <button class="bookmarklet-copy" onclick="clearData()" style="color:#c8102e;border-color:#c8102e">⚠ Borrar todos los vuelos</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <div class="nav-item active" id="nav-home" onclick="switchView('home')">
+    <div class="nav-icon">⌂</div>
+    <span>Inicio</span>
+  </div>
+  <div class="nav-item" id="nav-flights" onclick="switchView('flights')">
+    <div class="nav-icon">✈</div>
+    <span>Vuelos</span>
+  </div>
+  <div class="nav-item" id="nav-sync" onclick="switchView('sync')">
+    <div class="nav-icon">⟳</div>
+    <span>Sincronizar</span>
+  </div>
+</div>
+
+<!-- ADD MODAL -->
+<div class="modal-overlay" id="addModal" onclick="if(event.target===this)hideModal()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Agregar vuelo</div>
+    <div class="form-row">
+      <div class="form-field">
+        <label class="form-label">Número AV</label>
+        <input class="form-input" id="f-num" placeholder="8493" type="number">
+      </div>
+      <div class="form-field">
+        <label class="form-label">Fecha</label>
+        <input class="form-input" id="f-date" type="date">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-field">
+        <label class="form-label">Origen</label>
+        <input class="form-input" id="f-org" placeholder="BOG" maxlength="3" style="text-transform:uppercase">
+      </div>
+      <div class="form-field">
+        <label class="form-label">Destino</label>
+        <input class="form-input" id="f-dst" placeholder="CLO" maxlength="3" style="text-transform:uppercase">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-field">
+        <label class="form-label">Duración</label>
+        <input class="form-input" id="f-dur" placeholder="1:01">
+      </div>
+      <div class="form-field">
+        <label class="form-label">Flota</label>
+        <input class="form-input" id="f-fleet" placeholder="320">
+      </div>
+    </div>
+    <button class="form-submit" onclick="saveManualFlight()">Guardar vuelo</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- THREE.JS GLOBE -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+
+// ── STORAGE ──────────────────────────────────────────
+const DB = {
+  get() { try { return JSON.parse(localStorage.getItem('flightlog_v2') || '{"flights":[],"pilot":"Capitán"}') } catch(e){ return {flights:[],pilot:"Capitán"} } },
+  save(d) { localStorage.setItem('flightlog_v2', JSON.stringify(d)) }
+};
+
+// ── AIRPORT COORDS ────────────────────────────────────
+const AIRPORTS = {
+  BOG:{name:'Bogotá',lat:4.702,lng:-74.147},
+  MIA:{name:'Miami',lat:25.796,lng:-80.287},
+  MEX:{name:'Ciudad de México',lat:19.436,lng:-99.072},
+  CLO:{name:'Cali',lat:3.543,lng:-76.381},
+  MDE:{name:'Medellín',lat:6.165,lng:-75.423},
+  LIM:{name:'Lima',lat:-12.022,lng:-77.114},
+  GRU:{name:'São Paulo',lat:-23.436,lng:-46.473},
+  CTG:{name:'Cartagena',lat:10.442,lng:-75.513},
+  BAQ:{name:'Barranquilla',lat:10.889,lng:-74.781},
+  SMR:{name:'Santa Marta',lat:11.120,lng:-74.231},
+  VUP:{name:'Valledupar',lat:10.435,lng:-73.250},
+  ADZ:{name:'San Andrés',lat:12.584,lng:-81.711},
+  EZE:{name:'Buenos Aires',lat:-34.822,lng:-58.535},
+  SCL:{name:'Santiago',lat:-33.393,lng:-70.786},
+  UIO:{name:'Quito',lat:-0.129,lng:-78.358},
+  MAD:{name:'Madrid',lat:40.472,lng:-3.561},
+  JFK:{name:'Nueva York',lat:40.641,lng:-73.779},
+  LAX:{name:'Los Ángeles',lat:33.943,lng:-118.408},
+  PTY:{name:'Panamá',lat:9.071,lng:-79.384},
+  CUN:{name:'Cancún',lat:21.041,lng:-86.874},
+};
+
+// ── GLOBE ──────────────────────────────────────────────
+let globe, renderer, camera, scene, animId;
+let globeGroup, arcsGroup;
+
+function latLngToVec3(lat, lng, r) {
+  const phi = (90 - lat) * Math.PI / 180;
+  const theta = (lng + 180) * Math.PI / 180;
+  return new THREE.Vector3(
+    -r * Math.sin(phi) * Math.cos(theta),
+     r * Math.cos(phi),
+     r * Math.sin(phi) * Math.sin(theta)
+  );
+}
+
+function initGlobe() {
+  const canvas = document.getElementById('globe-canvas');
+  const W = canvas.offsetWidth, H = canvas.offsetHeight;
+
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(W, H);
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(45, W / H, 0.1, 1000);
+  camera.position.z = 2.8;
+
+  globeGroup = new THREE.Group();
+  scene.add(globeGroup);
+
+  // Globe sphere
+  const geo = new THREE.SphereGeometry(1, 48, 48);
+  const mat = new THREE.MeshPhongMaterial({
+    color: 0x0d1a2e, emissive: 0x051020,
+    transparent: true, opacity: 0.95,
+  });
+  globeGroup.add(new THREE.Mesh(geo, mat));
+
+  // Grid lines
+  const gridMat = new THREE.LineBasicMaterial({ color: 0x1a3a5c, transparent: true, opacity: 0.4 });
+  for (let lat = -60; lat <= 60; lat += 30) {
+    const pts = [];
+    for (let lng = 0; lng <= 360; lng += 4) pts.push(latLngToVec3(lat, lng - 180, 1.001));
+    globeGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gridMat));
+  }
+  for (let lng = 0; lng < 360; lng += 30) {
+    const pts = [];
+    for (let lat = -90; lat <= 90; lat += 4) pts.push(latLngToVec3(lat, lng - 180, 1.001));
+    globeGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gridMat));
+  }
+
+  // Atmosphere glow
+  const atmGeo = new THREE.SphereGeometry(1.05, 32, 32);
+  const atmMat = new THREE.MeshPhongMaterial({
+    color: 0x1a4a8a, transparent: true, opacity: 0.08, side: THREE.BackSide
+  });
+  globeGroup.add(new THREE.Mesh(atmGeo, atmMat));
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0x334466, 0.8));
+  const dirLight = new THREE.DirectionalLight(0x6688cc, 1.2);
+  dirLight.position.set(3, 2, 4);
+  scene.add(dirLight);
+
+  arcsGroup = new THREE.Group();
+  globeGroup.add(arcsGroup);
+
+  // Tilt globe like Earth
+  globeGroup.rotation.x = 0.2;
+
+  function animate() {
+    animId = requestAnimationFrame(animate);
+    globeGroup.rotation.y += 0.003;
+    renderer.render(scene, camera);
+  }
+  animate();
+}
+
+function drawArcs(flights) {
+  if (!arcsGroup) return;
+  while (arcsGroup.children.length) arcsGroup.remove(arcsGroup.children[0]);
+
+  const routes = new Map();
+  flights.forEach(f => {
+    const key = [f.origin, f.destination].sort().join('-');
+    routes.set(key, { origin: f.origin, destination: f.destination });
+  });
+
+  const arcMat = new THREE.LineBasicMaterial({ color: 0xc8102e, transparent: true, opacity: 0.7 });
+  const dotMat = new THREE.MeshBasicMaterial({ color: 0xff3355 });
+  const dotGeo = new THREE.SphereGeometry(0.018, 8, 8);
+
+  routes.forEach(({ origin, destination }) => {
+    const a = AIRPORTS[origin], b = AIRPORTS[destination];
+    if (!a || !b) return;
+
+    const start = latLngToVec3(a.lat, a.lng, 1.01);
+    const end = latLngToVec3(b.lat, b.lng, 1.01);
+    const mid = start.clone().add(end).normalize().multiplyScalar(1.3);
+
+    const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+    const pts = curve.getPoints(40);
+    arcsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), arcMat));
+
+    // Dots at airports
+    [start, end].forEach(pos => {
+      const dot = new THREE.Mesh(dotGeo, dotMat);
+      dot.position.copy(pos);
+      arcsGroup.add(dot);
+    });
+  });
+}
+
+// ── DATA HELPERS ──────────────────────────────────────
+function parseDuration(dur) {
+  if (!dur) return 60;
+  const [h, m] = dur.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function totalHours(flights) {
+  const mins = flights.reduce((a, f) => a + parseDuration(f.duration), 0);
+  return Math.round(mins / 6) / 10;
+}
+
+function getMonthFlights(flights) {
+  const now = new Date();
+  return flights.filter(f => {
+    if (!f.date) return false;
+    const d = new Date(f.date);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  });
+}
+
+function topDestinations(flights) {
+  const counts = {};
+  flights.forEach(f => { counts[f.destination] = (counts[f.destination] || 0) + 1 });
+  return Object.entries(counts).sort((a,b) => b[1]-a[1]).slice(0, 4);
+}
+
+function calcStreak(flights) {
+  if (!flights.length) return 0;
+  const days = [...new Set(flights.map(f => f.date).filter(Boolean))].sort().reverse();
+  let streak = 0;
+  let prev = new Date();
+  prev.setHours(0,0,0,0);
+  for (const d of days) {
+    const dd = new Date(d);
+    dd.setHours(0,0,0,0);
+    const diff = (prev - dd) / 86400000;
+    if (diff <= 1.5) { streak++; prev = dd; }
+    else break;
+  }
+  return streak;
+}
+
+// ── RENDER UI ─────────────────────────────────────────
+function render() {
+  const data = DB.get();
+  const flights = data.flights || [];
+
+  document.getElementById('navPilot').textContent = data.pilot || 'Piloto';
+
+  // Globe stats
+  const dests = [...new Set(flights.map(f => f.destination))];
+  document.getElementById('gs-flights').textContent = flights.length;
+  document.getElementById('gs-hours').textContent = totalHours(flights) + 'h';
+  document.getElementById('gs-dest').textContent = dests.length;
+
+  // Metrics
+  const monthF = getMonthFlights(flights);
+  document.getElementById('m-month').textContent = totalHours(monthF) + 'h';
+  document.getElementById('m-month-sub').textContent = monthF.length + ' vuelos';
+  document.getElementById('m-streak').textContent = calcStreak(flights);
+
+  const ontime = flights.filter(f => f.status === 'ontime').length;
+  document.getElementById('m-ontime').textContent = flights.length ? Math.round(ontime / flights.length * 100) + '%' : '—';
+
+  const fleets = {};
+  flights.forEach(f => { if(f.flota) fleets[f.flota] = (fleets[f.flota]||0)+1 });
+  const topFleet = Object.entries(fleets).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('m-fleet').textContent = topFleet ? 'A' + topFleet[0] : '—';
+
+  // Recent flights
+  renderFlightList(document.getElementById('recent-flights'), [...flights].reverse().slice(0, 5));
+
+  // All flights
+  renderFlightList(document.getElementById('all-flights'), [...flights].reverse());
+  document.getElementById('flights-count').textContent = flights.length + ' vuelos en total';
+
+  // Destinations
+  const tops = topDestinations(flights);
+  if (tops.length > 0) {
+    document.getElementById('dest-section').style.display = 'block';
+    const maxCount = tops[0][1];
+    document.getElementById('dest-grid').innerHTML = tops.map(([iata, count]) => {
+      const ap = AIRPORTS[iata];
+      return `<div class="dest-card">
+        <div class="dest-iata">${iata}</div>
+        <div class="dest-name">${ap ? ap.name : iata}</div>
+        <div class="dest-bar-wrap"><div class="dest-bar" style="width:${Math.round(count/maxCount*100)}%"></div></div>
+        <div class="dest-count">${count} vuelos</div>
+      </div>`;
+    }).join('');
+  }
+
+  // Globe arcs
+  if (arcsGroup) drawArcs(flights);
+}
+
+function renderFlightList(container, flights) {
+  if (!flights.length) {
+    container.innerHTML = `<div class="empty"><div class="empty-icon">✈</div><div class="empty-title">Sin vuelos aún</div><div class="empty-desc">Sincroniza desde la pestaña "Sincronizar"</div></div>`;
+    return;
+  }
+  container.innerHTML = flights.map(f => {
+    const d = f.date ? new Date(f.date + 'T12:00:00') : null;
+    const day = d ? d.getDate() : '—';
+    const mon = d ? d.toLocaleDateString('es-CO',{month:'short'}).toUpperCase() : '';
+    return `<div class="flight-card">
+      <div class="flight-date-col"><div class="flight-day">${day}</div><div class="flight-month">${mon}</div></div>
+      <div class="flight-divider"></div>
+      <div class="flight-info">
+        <div class="flight-route">
+          <span class="flight-iata">${f.origin||'?'}</span>
+          <span class="flight-arr">→</span>
+          <span class="flight-iata">${f.destination||'?'}</span>
+        </div>
+        <div class="flight-meta">AV${f.flightNumber||'—'} · ${f.flota ? 'A'+f.flota : ''}</div>
+      </div>
+      <div class="flight-right">
+        <div class="flight-hrs">${f.duration||'—'}</div>
+        <div class="flight-num">${f.matricula||''}</div>
+        <div class="flight-status"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── VIEWS ─────────────────────────────────────────────
+function switchView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  document.getElementById('nav-' + v).classList.add('active');
+  if (v === 'home') window.scrollTo(0,0);
+}
+
+// ── MODAL ─────────────────────────────────────────────
+function showAddModal() {
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('addModal').classList.add('show');
+}
+function hideModal() {
+  document.getElementById('addModal').classList.remove('show');
+}
+
+function saveManualFlight() {
+  const num = document.getElementById('f-num').value.trim();
+  const date = document.getElementById('f-date').value;
+  const org = document.getElementById('f-org').value.toUpperCase().trim();
+  const dst = document.getElementById('f-dst').value.toUpperCase().trim();
+  const dur = document.getElementById('f-dur').value.trim();
+  const fleet = document.getElementById('f-fleet').value.trim();
+
+  if (!num || !org || !dst) { showToast('Completa número, origen y destino'); return; }
+
+  const data = DB.get();
+  data.flights.push({
+    flightNumber: num, date, origin: org, destination: dst,
+    duration: dur, flota: fleet, status: 'ontime',
+    extractedAt: new Date().toISOString(), source: 'manual'
+  });
+  DB.save(data);
+  hideModal();
+  render();
+  showToast('✓ Vuelo AV' + num + ' guardado');
+}
+
+// ── BOOKMARKLET ───────────────────────────────────────
+function getBookmarkletCode() {
+  const dashUrl = window.location.href.split('?')[0];
+  return `javascript:(function(){
+var flights=[];
+var cards=document.querySelectorAll('*');
+var txt=document.body.innerText||'';
+var matches=[...txt.matchAll(/Vuelo\\s+(\\d+)[\\s\\S]{0,500}?([A-Z]{3})\\s*\\n[\\s\\S]{0,200}?([A-Z]{3})/gm)];
+matches.forEach(function(m){
+  var dur=txt.match(/Duración[\\s\\S]{0,20}?(\\d+:\\d+)/);
+  var flota=txt.match(/Flota[\\s\\S]{0,10}?(\\d+)/);
+  var mat=txt.match(/Matricula[\\s\\S]{0,10}?([A-Z]{2}\\d+)/);
+  flights.push({
+    flightNumber:m[1],origin:m[2],destination:m[3],
+    duration:dur?dur[1]:null,flota:flota?flota[1]:null,
+    matricula:mat?mat[1]:null,
+    date:new Date().toISOString().split('T')[0],
+    status:'ontime',source:'bookmarklet',
+    extractedAt:new Date().toISOString()
+  });
+});
+if(flights.length===0){alert('No se encontraron vuelos. Asegúrate de estar en la vista diaria de MyCrew.');return;}
+var existing=[];try{existing=JSON.parse(localStorage.getItem('fl_pending')||'[]');}catch(e){}
+existing=existing.concat(flights);
+localStorage.setItem('fl_pending',JSON.stringify(existing));
+alert('✓ '+flights.length+' vuelos capturados. Abre tu FlightLog para importarlos.');
+window.open('${dashUrl}?import=1','_blank');
+})();`;
+}
+
+function copyBookmarklet() {
+  const code = getBookmarkletCode();
+  navigator.clipboard.writeText(code).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Copiado al portapapeles';
+    btn.classList.add('copy-success');
+    setTimeout(() => {
+      btn.textContent = '📋 Copiar bookmarklet';
+      btn.classList.remove('copy-success');
+    }, 3000);
+  }).catch(() => {
+    showToast('Copia el texto de arriba manualmente');
+  });
+}
+
+// Check for pending imports
+function checkPendingImport() {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('import') === '1') {
+    try {
+      const pending = JSON.parse(localStorage.getItem('fl_pending') || '[]');
+      if (pending.length > 0) {
+        const data = DB.get();
+        const existing = new Set(data.flights.map(f => f.flightNumber + f.origin + f.destination));
+        const newOnes = pending.filter(f => !existing.has(f.flightNumber + f.origin + f.destination));
+        data.flights = [...data.flights, ...newOnes];
+        DB.save(data);
+        localStorage.removeItem('fl_pending');
+        render();
+        showToast('✓ ' + newOnes.length + ' vuelos nuevos importados');
+        switchView('home');
+        // Clean URL
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    } catch(e) {}
+  }
+}
+
+// ── PHOTO OCR (via Anthropic API) ────────────────────
+async function handlePhoto(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const status = document.getElementById('photo-status');
+  status.innerHTML = '<div style="text-align:center;padding:16px;color:var(--text2);font-size:13px">⏳ Analizando imagen con IA...</div>';
+
+  try {
+    const base64 = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result.split(',')[1]);
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: file.type || 'image/jpeg', data: base64 } },
+            { type: 'text', text: 'Esta es una captura de pantalla de la app MyCrew de Avianca. Extrae todos los vuelos que veas y responde ÚNICAMENTE con un array JSON válido con objetos que tengan: flightNumber (string), origin (IATA 3 letras), destination (IATA 3 letras), duration (formato "H:MM"), flota (número como "320"), matricula (como "HK5425"), departureTime (HH:MM). Si no hay un campo, usa null. No incluyas texto adicional, solo el JSON.' }
+          ]
+        }]
+      })
+    });
+
+    const result = await resp.json();
+    const text = result.content?.map(c => c.text || '').join('') || '';
+    const clean = text.replace(/```json|```/g, '').trim();
+    const extracted = JSON.parse(clean);
+
+    if (!Array.isArray(extracted) || extracted.length === 0) {
+      status.innerHTML = '<div style="text-align:center;padding:16px;color:#c8102e;font-size:13px">No se encontraron vuelos en la imagen. Intenta con una foto más clara de la vista diaria.</div>';
+      return;
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    const data = DB.get();
+    const existing = new Set(data.flights.map(f => f.flightNumber + f.origin + f.destination));
+    const newOnes = extracted
+      .map(f => ({ ...f, date: today, status: 'ontime', source: 'photo', extractedAt: new Date().toISOString() }))
+      .filter(f => f.flightNumber && f.origin && f.destination && !existing.has(f.flightNumber + f.origin + f.destination));
+
+    data.flights = [...data.flights, ...newOnes];
+    DB.save(data);
+    render();
+    status.innerHTML = `<div style="text-align:center;padding:16px;color:var(--green);font-size:13px">✓ ${newOnes.length} vuelos importados desde la foto</div>`;
+    setTimeout(() => switchView('home'), 1500);
+  } catch(e) {
+    status.innerHTML = `<div style="text-align:center;padding:16px;color:#c8102e;font-size:13px">Error: ${e.message}</div>`;
+  }
+  event.target.value = '';
+}
+
+// ── EXPORT / CLEAR ────────────────────────────────────
+function exportData() {
+  const data = DB.get();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'flightlog.json';
+  a.click();
+  showToast('Exportando datos...');
+}
+
+function clearData() {
+  if (confirm('¿Seguro que quieres borrar todos los vuelos? Esta acción no se puede deshacer.')) {
+    DB.save({ flights: [], pilot: DB.get().pilot });
+    render();
+    showToast('Datos borrados');
+  }
+}
+
+// ── TOAST ─────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── INIT ──────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  initGlobe();
+
+  // Load sample data if empty
+  const data = DB.get();
+  if (data.flights.length === 0) {
+    data.pilot = 'Capitán Piloto';
+    data.flights = [
+      {flightNumber:'8493',origin:'BOG',destination:'CLO',duration:'1:01',flota:'320',matricula:'HK5425',date:'2026-04-26',status:'ontime',source:'sample'},
+      {flightNumber:'8416',origin:'CLO',destination:'BOG',duration:'0:48',flota:'320',matricula:'HK5425',date:'2026-04-26',status:'ontime',source:'sample'},
+      {flightNumber:'9216',origin:'BOG',destination:'VUP',duration:'1:23',flota:'320',matricula:'HK5425',date:'2026-04-26',status:'ontime',source:'sample'},
+      {flightNumber:'204',origin:'BOG',destination:'MIA',duration:'4:20',flota:'320',matricula:'HK5424',date:'2026-04-24',status:'ontime',source:'sample'},
+      {flightNumber:'031',origin:'BOG',destination:'MEX',duration:'4:45',flota:'320',matricula:'HK5423',date:'2026-04-18',status:'ontime',source:'sample'},
+      {flightNumber:'086',origin:'GRU',destination:'BOG',duration:'5:10',flota:'320',matricula:'HK5421',date:'2026-04-15',status:'ontime',source:'sample'},
+      {flightNumber:'411',origin:'MIA',destination:'BOG',duration:'4:05',flota:'320',matricula:'HK5424',date:'2026-04-21',status:'ontime',source:'sample'},
+    ];
+    DB.save(data);
+  }
+
+  render();
+  checkPendingImport();
+});
+</script>
+</body>
+</html>
